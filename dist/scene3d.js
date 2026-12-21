@@ -190,13 +190,19 @@ class StadiumScene {
   }
   makePlayer(kit, shorts, keeper) {
     const T = this.T, group = new T.Group();
-    const body = this.mesh(new T.CapsuleGeometry(.42, 1.25, 6, 10), this.mat(kit, .68), group, 0, 1.55, 0);
+    const limb = (radius, length, material, x, y, z) => {
+      const part = new T.Group(); part.position.set(x, y, z); group.add(part);
+      const shaft = this.mesh(new T.CylinderGeometry(radius, radius, length, 8), material, part, 0, 0, 0);
+      for (const end of [-1, 1]) this.mesh(new T.SphereGeometry(radius, 8, 6), material, part, 0, end * length / 2, 0);
+      return shaft;
+    };
+    const body = limb(.42, 1.55, this.mat(kit, .68), 0, 1.55, 0);
     body.scale.set(.82, 1, .82);
     this.mesh(new T.SphereGeometry(.34, 18, 12), this.mat('#9e714d', .82), group, 0, 2.72, 0);
-    this.mesh(new T.CapsuleGeometry(.18, .65, 5, 8), this.mat(shorts, .82), group, -.28, .58, 0).rotation.z = .08;
-    this.mesh(new T.CapsuleGeometry(.18, .65, 5, 8), this.mat(shorts, .82), group, .28, .58, 0).rotation.z = -.08;
-    this.leftArm = this.mesh(new T.CapsuleGeometry(.14, .72, 5, 8), this.mat(kit, .7), group, -.62, 1.65, 0);
-    this.rightArm = this.mesh(new T.CapsuleGeometry(.14, .72, 5, 8), this.mat(kit, .7), group, .62, 1.65, 0);
+    limb(.18, .65, this.mat(shorts, .82), -.28, .58, 0).rotation.z = .08;
+    limb(.18, .65, this.mat(shorts, .82), .28, .58, 0).rotation.z = -.08;
+    this.leftArm = limb(.14, .72, this.mat(kit, .7), -.62, 1.65, 0);
+    this.rightArm = limb(.14, .72, this.mat(kit, .7), .62, 1.65, 0);
     this.leftArm.rotation.z = -.18; this.rightArm.rotation.z = .18;
     if (keeper) {
       this.mesh(new T.BoxGeometry(.78, .07, .32), this.mat('#7da8a0', .5), group, 0, 1.98, .36);

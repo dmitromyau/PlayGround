@@ -40,13 +40,17 @@
     <section class="bottom-ui" id="bottomUi">
       <div class="coach-tip" id="coachTip"><span class="tip-icon">✦</span><div><strong>READ THE STRIKER</strong><span>Use the arrows to dive. Time it before the ball arrives.</span></div></div>
       <div class="controls-wrap">
-        <div class="control-label"><span>DIVING CONTROLS</span><small>ARROW KEYS</small></div>
+        <div class="control-label"><span>DIVING CONTROLS</span><small>ARROWS + Q / E / Z / C</small></div>
         <div class="dpad" aria-label="Diving controls">
+          <button class="dpad-key dpad-up-left" data-action="up-left" aria-label="Dive high left">↖</button>
           <button class="dpad-key dpad-up" data-action="up" aria-label="Dive high">↑</button>
+          <button class="dpad-key dpad-up-right" data-action="up-right" aria-label="Dive high right">↗</button>
           <button class="dpad-key dpad-left" data-action="left" aria-label="Dive left">←</button>
           <div class="dpad-center"><span>GK</span></div>
           <button class="dpad-key dpad-right" data-action="right" aria-label="Dive right">→</button>
+          <button class="dpad-key dpad-down-left" data-action="down-left" aria-label="Dive low left">↙</button>
           <button class="dpad-key dpad-down" data-action="down" aria-label="Dive low">↓</button>
+          <button class="dpad-key dpad-down-right" data-action="down-right" aria-label="Dive low right">↘</button>
         </div>
       </div>
       <div class="rush-wrap"><div class="control-label"><span>1V1 SPECIAL</span><small>SEPARATE ACTION</small></div><button class="rush-button" id="rushButton"><span class="rush-icon">↗</span><span><strong>RUSH OUT</strong><small>CHARGE THE STRIKER</small></span><kbd>SPACE</kbd></button><div class="rush-meter"><i id="rushMeter"></i></div></div>
