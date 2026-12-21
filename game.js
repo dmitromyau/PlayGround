@@ -23,6 +23,10 @@
     { lane: -1, height: -1, tag: 'LOW LEFT' },
     { lane: 1, height: -1, tag: 'LOW RIGHT' },
   ];
+  const diveVectors = {
+    left: [-1, 0], right: [1, 0], up: [0, 1], down: [0, -1],
+    'up-left': [-1, 1], 'up-right': [1, 1], 'down-left': [-1, -1], 'down-right': [1, -1],
+  };
   let W = 0, H = 0, dpr = 1, lastFrame = 0, nextShotTimer = null, toastTimer = null, audioCtx;
   const rand = (seed) => { const x = Math.sin(seed * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
 
@@ -77,17 +81,14 @@
   function dive(action) {
     if (!state.active || state.phase !== 'flight' || state.dive || state.rushUsed) return;
     const target = state.target;
-    let x = state.keeperX, vertical = 0;
-    if (action === 'left') x = -.48;
-    if (action === 'right') x = .48;
-    if (action === 'up') vertical = 1;
-    if (action === 'down') vertical = -1;
-    const horizontalHit = action === 'left' ? target.lane === -1 : action === 'right' ? target.lane === 1 : target.lane === 0;
-    const heightHit = action === 'up' ? target.height === 1 : action === 'down' ? target.height === -1 : target.height === 0 || target.height === -1;
-    const reachBonus = state.skills.reach >= 2 && target.lane === 0 && (action === 'left' || action === 'right');
+    const [lane, height] = diveVectors[action] || [0, 0];
+    const x = lane * .48;
+    const horizontalHit = lane === target.lane;
+    const heightHit = height === target.height;
+    const reachBonus = state.skills.reach >= 2 && target.lane === 0 && lane !== 0;
     const saved = (horizontalHit || reachBonus) && heightHit && target.tag !== 'ONE-ON-ONE';
     state.keeperX = x;
-    state.dive = { action, x, vertical, started: performance.now(), saved, resolved: false };
+    state.dive = { action, x, vertical: height, started: performance.now(), saved, resolved: false };
     document.querySelectorAll('.dpad-key').forEach(b => b.classList.toggle('active', b.dataset.action === action));
     setTimeout(() => document.querySelectorAll('.dpad-key').forEach(b => b.classList.remove('active')), 180);
     tone(saved ? 620 : 330, .09, 'sawtooth');
@@ -96,10 +97,15 @@
     const rushThreshold = 100 - state.skills.composure * 20;
     if (!state.active || state.phase !== 'flight' || state.rushUsed || state.rushCharge < rushThreshold) return;
     state.rushUsed = true; state.rushCharge = 0;
-    const saved = state.target.tag === 'ONE-ON-ONE';
-    state.dive = { action: 'rush', x: 0, vertical: 0, started: performance.now(), saved, resolved: false };
+    const oneOnOne = state.target.tag === 'ONE-ON-ONE';
+    const progress = (performance.now() - state.shotStart) / state.shotDuration;
+    const timingWindow = .065 + state.skills.composure * .035;
+    const idealTiming = .39;
+    const timingGood = progress >= idealTiming - timingWindow && progress <= idealTiming + timingWindow * 1.5;
+    const saved = oneOnOne && timingGood;
+    state.dive = { action: 'rush', x: 0, vertical: 0, started: performance.now(), saved, resolved: false, timing: progress < idealTiming - timingWindow ? 'early' : 'late' };
     $('rushMeter').style.width = '0%'; $('rushButton').classList.add('active'); setTimeout(() => $('rushButton').classList.remove('active'), 300);
-    setCallout(saved ? 'BRAVE! YOU OWN THE BOX' : 'COMMITTED TOO EARLY');
+    setCallout(saved ? 'BRAVE! YOU OWN THE BOX' : oneOnOne ? `RUSHED ${state.dive.timing.toUpperCase()} · MISSED THE STRIKER` : 'COMMITTED TOO EARLY');
     tone(saved ? 780 : 180, .2, 'triangle');
   }
   function resolveShot() {
@@ -108,7 +114,12 @@
     state.outcomes[state.shot] = saved;
     state.phase = 'result'; state.shot++;
     if (saved) { state.saves++; state.careerSaves++; setCallout('SAVED · WHAT A STOP'); tone(740, .14); }
-    else { setCallout(state.target.tag === 'ONE-ON-ONE' && !state.rushUsed ? 'GOAL · RUSH OUT NEXT TIME' : 'GOAL · RESET AND REFLECT'); tone(150, .28, 'triangle'); }
+    else {
+      const rushNote = state.target.tag === 'ONE-ON-ONE' && state.dive?.action === 'rush'
+        ? ` · RUSHED ${state.dive.timing.toUpperCase()}`
+        : state.target.tag === 'ONE-ON-ONE' ? ' · RUSH OUT NEXT TIME' : ' · RESET AND REFLECT';
+      setCallout(`GOAL${rushNote}`); tone(150, .28, 'triangle');
+    }
     if (state.dive) { state.dive.savedAt = saved ? state.shot - 1 : undefined; state.dive.missedAt = saved ? undefined : state.shot - 1; }
     updateDots();
     if (state.shot >= 5) setTimeout(finishDrill, 1200); else scheduleShot(1350);
@@ -164,8 +175,8 @@
   $('rushButton').addEventListener('pointerdown', e => { e.preventDefault(); rush(); });
   $('soundToggle').addEventListener('click', () => { state.sound = !state.sound; $('soundToggle').innerHTML = `♫ <span>SOUND ${state.sound ? 'ON' : 'OFF'}</span>`; if (state.sound) tone(480, .08); });
   window.addEventListener('keydown', e => {
-    const actions = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' };
-    if (actions[e.key]) { e.preventDefault(); dive(actions[e.key]); }
+    const actions = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', q: 'up-left', e: 'up-right', z: 'down-left', c: 'down-right' };
+    if (actions[e.key.toLowerCase()]) { e.preventDefault(); dive(actions[e.key.toLowerCase()]); }
     if (e.code === 'Space') { e.preventDefault(); rush(); }
   }, { passive: false });
   $('keeperNameplate').classList.add('is-hidden');
