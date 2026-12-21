@@ -1,7 +1,7 @@
 (() => {
   const canvas = document.getElementById('scene');
-  const ctx = canvas.getContext('2d');
   const $ = (id) => document.getElementById(id);
+  const scene = new StadiumScene(canvas);
   const clubs = [
     { name: 'NORTHBRIDGE FC', short: 'N', tier: 'LEAGUE TWO · ENGLAND', need: 0 },
     { name: 'HARBOR CITY', short: 'H', tier: 'CHAMPIONSHIP · ENGLAND', need: 10 },
@@ -27,10 +27,9 @@
   const rand = (seed) => { const x = Math.sin(seed * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
 
   function resize() {
-    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    dpr = Math.min(window.devicePixelRatio || 1, 1.7);
     W = canvas.clientWidth; H = canvas.clientHeight;
-    canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    scene.resize(W, H, dpr);
   }
   window.addEventListener('resize', resize); resize();
   function save() {
@@ -172,138 +171,20 @@
   $('keeperNameplate').classList.add('is-hidden');
   clubUI(); updateDots();
 
-  function drawBackground(t) {
-    const sky = ctx.createLinearGradient(0, 0, 0, H * .52); sky.addColorStop(0, '#101e1d'); sky.addColorStop(.52, '#29473b'); sky.addColorStop(1, '#54715a'); ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
-    // Stadium bowl and distant crowd.
-    ctx.fillStyle = '#17251e'; ctx.beginPath(); ctx.moveTo(0, H * .16); ctx.lineTo(W * .5, H * .08); ctx.lineTo(W, H * .16); ctx.lineTo(W, H * .49); ctx.lineTo(0, H * .49); ctx.closePath(); ctx.fill();
-    for (let row = 0; row < 13; row++) {
-      const y = H * (.18 + row * .021), inset = Math.abs(row - 5) * W * .012;
-      ctx.strokeStyle = row % 3 === 0 ? 'rgba(213,234,203,.13)' : 'rgba(0,0,0,.2)'; ctx.lineWidth = Math.max(1, H * .002);
-      ctx.beginPath(); ctx.moveTo(inset, y); ctx.lineTo(W - inset, y); ctx.stroke();
-      for (let n = 0; n < 135; n++) {
-        const x = rand(row * 911 + n * 37) * W;
-        if (x < inset || x > W - inset) continue;
-        const s = 1 + rand(row * 88 + n * 19) * (W / 1000);
-        const palette = ['#d3d9bb', '#db5b41', '#c4ca42', '#78a5a0', '#e3b879', '#394b3e'];
-        ctx.fillStyle = palette[Math.floor(rand(n * 131 + row * 71) * palette.length)];
-        ctx.globalAlpha = .14 + rand(row * 39 + n * 23) * .32; ctx.fillRect(x, y + rand(n * 35) * H * .014, s, s * 1.25);
-      }
-    }
-    ctx.globalAlpha = 1;
-    // Floodlights with soft glow.
-    [-.03, .14, .86, 1.03].forEach((x, i) => {
-      const lx = W * x, ly = H * (.19 + (i % 2) * .02); const glow = ctx.createRadialGradient(lx, ly, 1, lx, ly, W * .1);
-      glow.addColorStop(0, 'rgba(241,255,205,.27)'); glow.addColorStop(1, 'rgba(241,255,205,0)'); ctx.fillStyle = glow; ctx.fillRect(lx - W * .1, ly - W * .1, W * .2, W * .2);
-      ctx.fillStyle = '#f1f8d7'; for (let j = 0; j < 5; j++) ctx.fillRect(lx + (j - 2) * 5, ly, 2, 4);
-    });
-    // Pitch perspective plane.
-    const pitch = ctx.createLinearGradient(0, H * .37, 0, H); pitch.addColorStop(0, '#527d4a'); pitch.addColorStop(1, '#173923');
-    ctx.fillStyle = pitch; ctx.beginPath(); ctx.moveTo(W * .24, H * .35); ctx.lineTo(W * .76, H * .35); ctx.lineTo(W * 1.22, H); ctx.lineTo(-W * .22, H); ctx.closePath(); ctx.fill();
-    for (let i = 0; i < 10; i++) {
-      const y1 = H * (.37 + i * .065), y2 = H * (.435 + i * .065), width1 = W * (.52 + i * .13), width2 = W * (.66 + i * .14);
-      ctx.fillStyle = i % 2 ? 'rgba(182,220,122,.035)' : 'rgba(0,0,0,.06)';
-      ctx.beginPath(); ctx.moveTo(W / 2 - width1 / 2, y1); ctx.lineTo(W / 2 + width1 / 2, y1); ctx.lineTo(W / 2 + width2 / 2, y2); ctx.lineTo(W / 2 - width2 / 2, y2); ctx.closePath(); ctx.fill();
-    }
-    ctx.strokeStyle = 'rgba(234,244,203,.31)'; ctx.lineWidth = 1.5;
-    ctx.beginPath(); ctx.moveTo(W * .24, H * .35); ctx.lineTo(-W * .22, H); ctx.moveTo(W * .76, H * .35); ctx.lineTo(W * 1.22, H); ctx.stroke();
-    // Far penalty arc and markings.
-    ctx.beginPath(); ctx.ellipse(W / 2, H * .44, W * .105, H * .035, 0, 0, Math.PI * 2); ctx.stroke();
-    ctx.fillStyle = 'rgba(240,242,217,.6)'; ctx.beginPath(); ctx.arc(W / 2, H * .44, 2.2, 0, Math.PI * 2); ctx.fill();
-    // Goal net volume behind the keeper.
-    const gl = W * .115, gr = W * .885, gy = H * .145, gb = H * .79;
-    ctx.fillStyle = 'rgba(224,238,214,.035)'; ctx.beginPath(); ctx.moveTo(gl, gy); ctx.lineTo(gr, gy); ctx.lineTo(gr * 1.02, gb); ctx.lineTo(gl * .98, gb); ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = 'rgba(231,241,222,.2)'; ctx.lineWidth = 1;
-    for (let i = 0; i <= 16; i++) { const x = gl + (gr - gl) * i / 16; ctx.beginPath(); ctx.moveTo(x, gy); ctx.lineTo(W / 2 + (x - W / 2) * 1.04, gb); ctx.stroke(); }
-    for (let i = 0; i <= 14; i++) { const y = gy + (gb - gy) * i / 14; ctx.beginPath(); ctx.moveTo(gl, y); ctx.lineTo(gr, y); ctx.stroke(); }
-    // Goal posts, rounded and dimensional.
-    ctx.lineCap = 'square'; ctx.lineWidth = Math.max(5, W * .006); ctx.strokeStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.moveTo(gl + 4, gb); ctx.lineTo(gl + 4, gy + 3); ctx.lineTo(gr + 4, gy + 3); ctx.lineTo(gr + 4, gb); ctx.stroke();
-    ctx.lineWidth = Math.max(4, W * .005); ctx.strokeStyle = '#f3f5e8'; ctx.beginPath(); ctx.moveTo(gl, gb); ctx.lineTo(gl, gy); ctx.lineTo(gr, gy); ctx.lineTo(gr, gb); ctx.stroke();
-    ctx.lineWidth = 1.3; ctx.strokeStyle = 'rgba(255,255,255,.82)'; ctx.beginPath(); ctx.moveTo(gl - 3, gb); ctx.lineTo(gl - 3, gy - 2); ctx.lineTo(gr + 3, gy - 2); ctx.lineTo(gr + 3, gb); ctx.stroke();
-    // Keeper's box near the goal line.
-    ctx.strokeStyle = 'rgba(237,246,211,.42)'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(W * .18, H * .76); ctx.lineTo(W * .18, H * .63); ctx.lineTo(W * .82, H * .63); ctx.lineTo(W * .82, H * .76); ctx.stroke();
-  }
-
-  function drawShooter() {
-    const x = W * .5, y = H * .45, sc = Math.max(.28, W / 1500);
-    ctx.save(); ctx.translate(x, y); ctx.scale(sc, sc);
-    ctx.fillStyle = 'rgba(0,0,0,.35)'; ctx.beginPath(); ctx.ellipse(0, 22, 14, 4, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = '#101915'; ctx.lineWidth = 5; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(-4, 4); ctx.lineTo(-7, 18); ctx.moveTo(4, 4); ctx.lineTo(7, 18); ctx.stroke();
-    ctx.fillStyle = '#c84e39'; ctx.beginPath(); ctx.moveTo(-8, -8); ctx.lineTo(8, -8); ctx.lineTo(7, 5); ctx.lineTo(-7, 5); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = '#d6a177'; ctx.beginPath(); ctx.arc(0, -13, 5, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#181a16'; ctx.beginPath(); ctx.arc(0, -15, 5, Math.PI, 0); ctx.fill();
-    ctx.restore();
-  }
-  function drawKeeper(now) {
-    const dive = state.dive, elapsed = dive ? Math.min(1, (now - dive.started) / 420) : 1;
-    const ease = 1 - Math.pow(1 - elapsed, 3);
-    const dx = (dive ? dive.x : state.keeperX) * W * .245;
-    let x = W / 2 + dx, y = H * .805;
-    const diving = dive && dive.action !== 'rush';
-    const tilt = diving ? (dive.action === 'left' ? -.75 : dive.action === 'right' ? .75 : 0) : 0;
-    if (dive && dive.action === 'up') y -= H * .07 * ease;
-    if (dive && dive.action === 'down') y += H * .025 * ease;
-    const s = Math.min(W / 960, H / 650) * 1.12;
-    ctx.save(); ctx.translate(x, y); ctx.rotate(tilt * ease); ctx.scale(s, s);
-    // Moving shadow, boot stance.
-    ctx.fillStyle = 'rgba(0,0,0,.4)'; ctx.beginPath(); ctx.ellipse(0, 18, 30, 8, 0, 0, Math.PI * 2); ctx.fill();
-    const suit = '#c5e941', dark = '#223228';
-    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    if (diving) {
-      ctx.strokeStyle = dark; ctx.lineWidth = 10; ctx.beginPath(); ctx.moveTo(-5, 3); ctx.lineTo(-18, 17); ctx.moveTo(5, 3); ctx.lineTo(20, 17); ctx.stroke();
-      ctx.fillStyle = '#ebeee4'; ctx.fillRect(-25, 14, 14, 5); ctx.fillRect(14, 14, 14, 5);
-      ctx.fillStyle = suit; ctx.beginPath(); ctx.ellipse(0, -4, 13, 21, .22, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = suit; ctx.lineWidth = 7; ctx.beginPath(); ctx.moveTo(-8, -13); ctx.lineTo(-26, -27); ctx.lineTo(-42, -30); ctx.moveTo(8, -13); ctx.lineTo(24, -23); ctx.lineTo(38, -25); ctx.stroke();
-      drawGlove(-44, -30); drawGlove(40, -25);
-    } else {
-      ctx.strokeStyle = dark; ctx.lineWidth = 9; ctx.beginPath(); ctx.moveTo(-6, 4); ctx.lineTo(-10, 17); ctx.moveTo(6, 4); ctx.lineTo(11, 17); ctx.stroke();
-      ctx.fillStyle = '#eff1e8'; ctx.fillRect(-18, 14, 13, 5); ctx.fillRect(6, 14, 13, 5);
-      ctx.fillStyle = suit; ctx.beginPath(); ctx.moveTo(-12, -22); ctx.quadraticCurveTo(0, -28, 12, -22); ctx.lineTo(11, 5); ctx.quadraticCurveTo(0, 11, -11, 5); ctx.closePath(); ctx.fill();
-      const armLift = dive && dive.action === 'up' ? -11 : 0;
-      ctx.strokeStyle = suit; ctx.lineWidth = 7; ctx.beginPath(); ctx.moveTo(-9, -18); ctx.lineTo(-18, -4 + armLift); ctx.lineTo(-19, -20 + armLift); ctx.moveTo(9, -18); ctx.lineTo(18, -4 + armLift); ctx.lineTo(19, -20 + armLift); ctx.stroke();
-      drawGlove(-19, -22 + armLift); drawGlove(19, -22 + armLift);
-    }
-    ctx.fillStyle = '#c99069'; ctx.beginPath(); ctx.arc(0, -31, 8, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#1c211b'; ctx.beginPath(); ctx.arc(0, -34, 8, Math.PI, 0); ctx.fill();
-    ctx.restore();
-    function drawGlove(gx, gy) { ctx.fillStyle = '#f1f2df'; ctx.beginPath(); ctx.arc(gx, gy, 6, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = '#26352b'; ctx.lineWidth = 1.2; ctx.stroke(); }
-  }
-
-  function drawBall(now) {
-    if (state.phase !== 'flight' || !state.target || !state.ball) return;
-    const p = Math.min(1, (now - state.shotStart) / state.shotDuration);
-    const ease = p * p * (3 - 2 * p), tx = W * (.5 + state.target.lane * .31);
-    const ty = state.target.height > 0 ? H * .34 : state.target.height < 0 ? H * .68 : H * .57;
-    const sx = W * .5, sy = H * .45;
-    const x = sx + (tx - sx) * ease, y = sy + (ty - sy) * ease;
-    const r = Math.max(3, W * (.006 + .023 * ease));
-    const shadowY = H * (.802 - .12 * ease);
-    ctx.fillStyle = `rgba(0,0,0,${.35 - ease * .15})`; ctx.beginPath(); ctx.ellipse(x + r * .3, shadowY, r * (.9 + ease * .75), r * .28, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.save(); ctx.translate(x, y); ctx.rotate(now * .0035); ctx.shadowColor = 'rgba(0,0,0,.4)'; ctx.shadowBlur = r * .8; ctx.shadowOffsetY = r * .25;
-    const ballGrad = ctx.createRadialGradient(-r * .35, -r * .45, r * .1, 0, 0, r); ballGrad.addColorStop(0, '#fff'); ballGrad.addColorStop(.72, '#e8eadc'); ballGrad.addColorStop(1, '#a5aa97');
-    ctx.fillStyle = ballGrad; ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill(); ctx.shadowColor = 'transparent';
-    ctx.fillStyle = '#27312a';
-    for (let i = 0; i < 5; i++) { const a = i * Math.PI * 2 / 5 - .35; ctx.beginPath(); ctx.arc(Math.cos(a) * r * .48, Math.sin(a) * r * .48, r * .17, 0, Math.PI * 2); ctx.fill(); }
-    ctx.restore();
-    if (p >= 1) resolveShot();
-  }
   function update(now) {
-    if (state.rushCharge < 100) state.rushCharge = Math.min(100, state.rushCharge + (now - lastFrame) * (.06 + state.skills.composure * .01));
-    $('rushMeter').style.width = `${Math.max(0, state.rushCharge)}%`;
-    if (state.phase === 'flight' && state.target?.tag === 'ONE-ON-ONE' && !state.rushUsed && now - state.shotStart > 100) setCallout('ONE-ON-ONE · RUSH OUT NOW');
-    if (state.phase === 'flight' && state.dive?.saved && !state.dive.resolved) {
-      const p = (now - state.shotStart) / state.shotDuration;
-      if (p > .53) { state.dive.resolved = true; state.ball = null; state.phase = 'result'; state.shot++; state.saves++; state.careerSaves++; state.outcomes[state.shot - 1] = true; setCallout('SAVED · WHAT A STOP'); tone(740, .14); updateDots(); if (state.shot >= 5) setTimeout(finishDrill, 1100); else scheduleShot(1250); }
+    if (state.phase === 'flight') {
+      if (now - state.shotStart >= state.shotDuration) resolveShot();
+      if (!state.rushUsed) {
+        const recharge = state.phase === 'flight' ? 18 : 10;
+        state.rushCharge = Math.min(100, state.rushCharge + recharge * (now - lastFrame) / 1000);
+        $('rushMeter').style.width = `${state.rushCharge}%`;
+      }
     }
   }
   function frame(now) {
     if (!W || !H) return;
-    const t = now / 1000;
-    ctx.clearRect(0, 0, W, H);
-    drawBackground(t);
-    if (state.phase === 'flight') drawShooter();
-    drawBall(now);
-    drawKeeper(now);
     update(now);
+    scene.render(now, state);
     lastFrame = now;
     requestAnimationFrame(frame);
   }
